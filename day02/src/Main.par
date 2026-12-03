@@ -1,0 +1,75 @@
+module Main
+
+import {
+  @basic/Console
+  @core/String
+  @core/Map
+  @core/Int
+  @core/Nat
+  @core/Option
+  @core/List
+  @core/Char
+}
+
+def Input = include("./input")
+
+def Main : ! = do {
+  let input = Input->ParseInput
+
+  let console = Console.Open
+  console.print(`part 1: #{Part1(input)}`)
+  console.print(`part 2: #{Part2(input)}`)
+} in !
+
+dec ParseInput : [String] List<Color>
+def ParseInput = [input]
+  input
+  ->String.Chars
+  ->List.FilterMap(box ParseColor)
+
+dec Part1 : [List<Color>] Nat
+def Part1 = [program]
+  let position = 0 in
+  program.begin.case {
+    .end! => position,
+    .item(color) program => do {
+      position += position->Distance(color)
+    } in program.loop
+  }
+
+dec Part2 : [List<Color>] Int
+def Part2 = [input] input->List.Length * 6 - 5
+
+type Color = either {
+  .r!,
+  .o!,
+  .y!,
+  .g!,
+  .b!,
+  .v!,
+}
+
+dec ParseColor : [Char] Option<Color>
+def ParseColor = [text] if {
+  text == "r" => .some .r!,
+  text == "o" => .some .o!,
+  text == "y" => .some .y!,
+  text == "g" => .some .g!,
+  text == "b" => .some .b!,
+  text == "v" => .some .v!,
+  else => .none!
+}
+
+dec ColorValue : [Color] Int
+def ColorValue = [color] color.case {
+  .r! => 0,
+  .o! => 1,
+  .y! => 2,
+  .g! => 3,
+  .b! => 4,
+  .v! => 5,
+}
+
+dec Distance : [Int, Color] Nat
+def Distance = [current, next]
+  {ColorValue(next) - current - 1}->Int.Mod(6) + 1
