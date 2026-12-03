@@ -58,12 +58,8 @@ def Part2 = [values]
 
 dec Increment : [<k: data> Map<k, Nat>, k] Map<k, Nat>
 def Increment = [<k: data> map, key] do {
-  map.entry(key)[count]
-  count.case {
-    .none! => { let value = 0 }
-    .some value => {}
-  }
-  map.put(value + 1)
+  map.entry(key)[default(0) count]
+  map.put(count + 1)
 } in map
 
 dec CountOccurences : [<k: data> List<k>] Map<k, Nat>
