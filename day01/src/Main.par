@@ -1,0 +1,75 @@
+module Main
+
+import {
+  @basic/Console
+  @basic/Os
+  @core/String
+  @core/List
+  @core/Nat
+  @core/Map
+  @core/Stream
+  @core/Try
+}
+
+def Input = include("./input")
+
+def Main : ! = chan exit {
+  let input = Input->ParseInput
+
+  let console = Console.Open
+  console.print(`part 1: #{Part1(input)}`)
+  console.print(`part 2: #{Part2(input)}`)
+
+  exit!
+}
+
+dec ParseInput : [String] List<Nat>
+def ParseInput = [input]
+  input
+  ->String.Parse
+  ->String.Lines
+  ->Stream.FilterMap(box Nat.FromString)
+  ->Stream.ToList
+  ->Try.Ok
+
+dec Part1 : [List<Nat>] Nat
+def Part1 = [values]
+  let product = 1 in
+  values
+  ->CountOccurences.list
+  ->List.SortDescBy(box [(_) count] count)
+  ->List.Map(box [(value) _] value)
+  ->List.Take(3).begin.case {
+    .end! => product,
+    .item(value) rest => do { product *= value } in rest.loop
+  }
+
+dec Part2 : [List<Nat>] Nat
+def Part2 = [values]
+  let product = 1 in
+  values
+  ->CountOccurences.list
+  ->List.SortBy(box [(_) count] count)
+  ->List.Map(box [(value) _] value)
+  ->List.Take(3).begin.case {
+    .end! => product,
+    .item(value) rest => do { product *= value } in rest.loop
+  }
+
+dec Increment : [<k: data> Map<k, Nat>, k] Map<k, Nat>
+def Increment = [<k: data> map, key] do {
+  map.entry(key)[count]
+  count.case {
+    .none! => { let value = 0 }
+    .some value => {}
+  }
+  map.put(value + 1)
+} in map
+
+dec CountOccurences : [<k: data> List<k>] Map<k, Nat>
+def CountOccurences = [<k: data> items]
+  let total = Map.New(type k, type Nat) in
+  items.begin.case {
+    .end! => total,
+    .item(x) items => do { total->Increment(x) } in items.loop
+  }
