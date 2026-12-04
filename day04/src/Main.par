@@ -18,7 +18,7 @@ def Input = include("./input")
 def Main : ! = do {
   let input = Input
   let console = Console.Open
-  // console.print(`part 1: #{Part1(input)}`)
+  console.print(`part 1: #{Part1(input)}`)
   console.print(`part 2: #{Part2(input)}`)
 } in !
 
