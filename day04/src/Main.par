@@ -1,0 +1,106 @@
+module Main
+
+import {
+  @basic/Console
+  @core/String
+  @core/Stream
+  @core/Option
+  @core/List
+  @core/Char
+  @core/Bool
+  @core/Map
+  @core/Nat
+  @core/Try
+}
+
+def Input = include("./input")
+
+def Main : ! = do {
+  let input = Input
+  let console = Console.Open
+  // console.print(`part 1: #{Part1(input)}`)
+  console.print(`part 2: #{Part2(input)}`)
+} in !
+
+dec Part1 : [String] Nat
+def Part1 = [input]
+  input
+  ->String.Parse
+  ->String.Lines
+  ->Stream.Map(box String.Chars)
+  ->Stream.Map(box SmallestPattern)
+  ->Stream.ToList
+  ->Try.Ok
+  ->List.Sum
+
+dec Part2 : [String] Nat
+def Part2 = [input]
+  input
+  ->String.Chars
+  ->List.Filter(box [c] c != "\n")
+  ->SmallestPattern
+
+dec SmallestPattern : [List<Char>] Nat
+def SmallestPattern = [cs]
+  let max_len = List.Length(cs) in
+  Nat.Range(1, max_len).begin.case {
+    .end! => max_len,
+    .item(len) range => if {
+      CreateExpectedPattern(len)->PatternResolves(cs) => len,
+      else => range.loop,
+    }
+  }
+
+type ExpectedPattern = iterative choice {
+  .close* => !,
+  .next => (Option<Char>) choice {
+    .drop* => !,
+    .assign(Char) => self
+    .idk => self,
+  }
+}
+
+dec CreateExpectedPattern : [Nat] ExpectedPattern
+def CreateExpectedPattern = [size]
+  let values = Map.New(type Nat, type Char) in
+  let index = 0 in
+  begin case {
+    .close* => !,
+    .next => do {
+      values.entry(index)[result]
+      let index = {index + 1}->Nat.Mod(size)
+    } in (result) case {
+      .drop* => do { values.delete } in !,
+      .assign(c) => do { values.put(c) } in loop,
+      .idk => let values = result.case {
+        .none! => values.delete,
+        .some c => values.put(c)
+      } in loop
+    }
+  }
+
+dec PatternResolves : [ExpectedPattern, List<Char>] Bool
+def PatternResolves = [expected, cs] chan return {
+  cs.begin.case {
+    .end! => { return <> .true! },
+    .item(c) cs => {},
+  }
+
+  expected.next[target]
+  if c == "?" => {
+    expected.idk
+    cs.loop
+  }
+
+  target.case {
+    .none! => {}
+    .some target => {
+      if c != target => {
+        return <> .false!
+      }
+    }
+  }
+
+  expected.assign(c)
+  cs.loop
+}
