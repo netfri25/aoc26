@@ -1,0 +1,89 @@
+module Main
+
+import @core/Debug
+
+import {
+  @basic/Console
+  @core/String
+  @core/Stream
+  @core/BoxMap
+  @core/List
+  @core/Bool
+  @core/Nat
+  @core/Int
+  @core/Try
+}
+
+def Input = include("./input")
+
+def Main : ! = do {
+  let input = Input->ParseInput
+
+  let console = Console.Open
+  input->Solve[part1, part2]
+  console.print(`part 1: #{part1}`)
+  console.print(`part 2: #{part2}`)
+} in !
+
+dec ParseInput : [String] BoxMap<(Nat, Nat)!, !>
+def ParseInput = [input]
+  input
+  ->String.Parse
+  ->String.Lines
+  ->Stream.Enumerate
+  ->Stream.FlatMap(box [(row) line]
+    line
+    ->String.Chars
+    ->Stream.FromList
+    ->Stream.Enumerate
+    ->Stream.Filter(box [(col) c] c == "#")
+    ->Stream.Map(box [(col) _] ((row, col)!) !)
+  )
+  ->Stream.ToList
+  ->Try.Ok
+  ->BoxMap.FromList
+
+dec Solve : [BoxMap<(Nat, Nat)!, !>] (Nat, Nat)!
+def Solve = [points]
+  let part1 = 0 in
+  let part2 = 0 in
+  points.keys.begin@ps1.case {
+    .end! => (part1, part2)!,
+    .item((r1, c1)!) ps1 => ps1.begin@ps2.case {
+      .end! => ps1.loop@ps1
+      .item((r2, c2)!) ps2 => do {
+        if r2 <= r1 or c2 < c1 => {
+          ps2.loop@ps2
+        }
+        let dr = r2 - r1
+        let dc = c2 - c1
+        if points->Contains((r1 - dc, c1 + dr)!) and points->Contains((r2 - dc, c2 + dr)!) => {
+          part2 += 1
+          if dc == 0 => {
+            part1 += 1
+          }
+        }
+      } in ps2.loop@ps2
+    }
+  }
+
+dec Bounds : [BoxMap<(Nat, Nat)!, !>] (Nat, Nat)!
+def Bounds = [map]
+  do {
+    let max_row = 0
+    let max_col = 0
+    map.keys->List.Unzip[rows]->List.Unzip[cols]
+  } in
+  (rows->List.Max.default(0), cols->List.Max.default(0))!
+
+dec Contains : [BoxMap<(Nat, Nat)!, !>, (Int, Int)!] Bool
+def Contains = [map, (row, col)!]
+  row >= 0 and col >= 0 and map.get(
+    (
+      Nat.Max(0, row),
+      Nat.Max(0, col)
+    )!
+  ).case {
+    .some _ => .true!,
+    .none! => .false!,
+  }
