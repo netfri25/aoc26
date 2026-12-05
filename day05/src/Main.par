@@ -1,0 +1,185 @@
+module Main
+
+import {
+  @basic/Console
+  @core/Stream
+  @core/String
+  @core/Option
+  @core/List
+  @core/Bool
+  @core/Map
+  @core/Nat
+  @core/Int
+  @core/Try
+}
+
+def Input : String = include("./input")
+
+def Main : ! = do {
+  let input = Input->ParseInput
+
+  let console = Console.Open
+  console.print(`part 1: #{Part1(input)}`)
+  console.print(`part 2: #{Part2(input)}`)
+} in !
+
+type Button = either {
+  .concat Int,
+  .mul Int,
+  .div Int,
+  .replace (String) String,
+  .oct!,
+  .bksp!,
+}
+
+type Input = List<Button>
+
+dec ParseInput : [String] Input
+def ParseInput = [input]
+  input
+  ->String.Trim
+  ->String.Parse
+  ->String.SplitBy(" ")
+  ->Stream.FilterMap(box ParseButton)
+  ->Stream.ToList
+  ->Try.Ok
+
+dec Part1 : [Input] Int
+def Part1 = [buttons] Solve(buttons, 3, .false!)
+
+dec Part2 : [Input] Int
+def Part2 = [buttons] Solve(buttons, 1000, .true!)
+
+dec Solve : [Input, Nat, Bool] Int
+def Solve = [buttons, max_steps, limit_digits] do {
+  let state = Map.New(type Int, type !)
+  state.entry(0)[_].put(!)
+
+  let total = Map.New(type Int, type !)
+  total.entry(0)[_].put(!)
+
+  Nat.RepeatLazy(max_steps).begin@repeat.case {
+    .end! => {},
+    .step repeat => {
+      total.size[before_size]
+
+      state->Advance(buttons, limit_digits)
+
+      let values = state.list
+
+      let state = Map.FromList(values)
+      values.begin@values.case {
+        .end! => {}
+        .item((x)!) values => {
+          total.entry(x)[_].put(!)
+          values.loop@values
+        }
+      }
+
+      total.size[after_size]
+      if before_size != after_size => {
+        repeat.next.loop@repeat
+      }
+    }
+  }
+} in total.list->List.Map(box [(value)!] value)->List.Sum
+
+dec Advance : [Map<Int, !>, List<Button>, Bool] Map<Int, !>
+def Advance = [values, buttons, limit_digits]
+  let seen = Map.New(type Int, type !) in
+  values.list.begin@values.case {
+    .end! => seen,
+    .item((x)!) values => buttons.begin@buttons.case {
+      .end! => values.loop@values
+      .item(b) bs => do {
+        let new_value = b->PressButton(x)
+        if not limit_digits or new_value < 10000 => {
+          seen.entry(new_value)[_].put(!)
+        }
+      } in bs.loop@buttons
+    }
+  }
+
+dec PressButton : [Button, Int] Int
+def PressButton = [button, value] button.case {
+  .concat n => value * 10 + n,
+  .mul n => value * n,
+  .div n => value / n,
+  .replace (src) dst => {`#{value}`}->String.Replace(src, dst)->Int.FromString.default(0),
+  .oct! => Oct(value),
+  .bksp! => value / 10,
+}
+
+dec Oct : [Int] Int
+def Oct = [n] do {
+  let digits : List<Int> = *()
+  // max 100 digits
+  Nat.Repeat(100).begin.case {
+    .end! => {}
+    .step repeat => {
+      if n != 0 => {
+        let digit = Int.Mod(n, 8)
+        let n = n / 8
+        let digits = .item(digit) digits
+        repeat.loop
+      }
+    }
+  }
+
+  let result : Int = 0
+  digits.begin.case {
+    .end! => {}
+    .item(d) ds => {
+      result *= 10
+      result += d
+      ds.loop
+    }
+  }
+} in result
+
+dec ParseButton : [String] Option<Button>
+def ParseButton = [text]
+  text
+  ->String.TrimLeft(.str "[")
+  ->String.TrimRight(.str "]")
+  ->String.Parse.case {
+    .empty! => .none!,
+    .ready r => chan return {
+      r.minMaxEnd(.empty!, .str "bksp")->Try.Ok.case {
+        .match(_, _)! => { return <> .some.bksp! },
+        .fail r => {},
+      }
+
+      r.minMaxEnd(.empty!, .str "oct")->Try.Ok.case {
+        .match(_, _)! => { return <> .some.oct! },
+        .fail r => {},
+      }
+
+      r.minMaxEnd(.one.char "*", .repeat1.one.ascii.digit!)->Try.Ok.case {
+        .match(_, number)! => { return <> .some.mul Int.FromString(number).default(0) },
+        .fail r => {},
+      }
+
+      r.minMaxEnd(.one.char "/", .repeat1.one.ascii.digit!)->Try.Ok.case {
+        .match(_, number)! => { return <> .some.div Int.FromString(number).default(0) },
+        .fail r => {},
+      }
+
+      r.minMaxEnd(.repeat1.one.ascii.digit!, .empty!)->Try.Ok.case {
+        .match(number, _)! => { return <> .some.concat Int.FromString(number).default(0) },
+        .fail r => {}
+      }
+
+      r.minMax(.repeat1.one.ascii.digit!, .str "->")->Try.Ok.case {
+        .match(number, _) r => {
+          let lhs = number
+          let rhs = r->String.Remainder->Try.Ok
+          return <> .some.replace (lhs) rhs
+        },
+        .fail r => {}
+      }
+
+      return <> .none!
+    }
+  }
+
